@@ -29,7 +29,7 @@ def _load_check_cache():
 async def fact_law_relevance_check(fact, law, bge_model, tool_calls_semaphore):
     law_content = law_tool.law_check(law, bge_model)
     prompt = f"""
-    你是一名法律专家。请从四要件的角度分析某个法条是否适用于当前案件。
+    你是一名法律专家。请根据法条性质，从犯罪构成四要件或民事法律关系、权利义务与责任要件的角度，分析该法条是否适用于当前案件。
     法条：{law_content}
     案件：{fact}
     """
