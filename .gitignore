@@ -1,0 +1,22 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# macOS / OS metadata
+.DS_Store
+._*
+
+# Local runtime outputs & large generated indices/embeddings
+src/data/dialog_history/
+src/Eval/eval_result/
+src/Eval/final_result/
+src/data/case/*.jsonl
+src/data/knowledge/**/*.npy
+src/data/knowledge/case/*.faiss
+src/data/knowledge/case/*.meta.jsonl
+
+# Virtual environments & secrets
+.env
+.venv/
+venv/

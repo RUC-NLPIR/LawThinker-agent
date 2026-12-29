@@ -106,7 +106,7 @@ def document_format_check(document_type,document):
             check_result += "请向用户确认具体的信息代替“X”。\n"
         if "男" in document or "女" in document or "族" in document or "年" in document:
             # 是自然人
-            if "男" not in document or "女" not in document:
+            if "男" not in document and "女" not in document:
                 check_result += "请向用户确认具体的性别。\n"
             if "族" not in document:
                 check_result += "请向用户确认具体的民族。\n"
@@ -177,7 +177,7 @@ def document_format_check(document_type,document):
             check_result += "请向用户确认具体的信息代替“X”。\n"
         if "男" in document or "女" in document or "族" in document or "年" in document:
             # 是自然人
-            if "男" not in document or "女" not in document:
+            if "男" not in document and "女" not in document:
                 check_result += "请向用户确认具体的性别。\n"
             if "族" not in document:
                 check_result += "请向用户确认具体的民族。\n"

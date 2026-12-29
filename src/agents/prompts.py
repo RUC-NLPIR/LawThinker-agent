@@ -46,7 +46,7 @@ def explore_tools() -> str:
         {
             "name": "procedure_retrieval",
             "desc": "流程检索：检索民事/刑事法庭流程。该工具仅在模拟法庭的场景中使用。stage表示阶段，可以检索其中某一阶段，stage=0 为完整流程，民事共有5个阶段，刑事共有3个阶段",
-            "args": {"court_type": "str(民事法庭|刑事法庭)", "stage": "int(0-4|0-2)"},
+            "args": {"court_type": "str(民事法庭|刑事法庭)", "stage": "int(0-5|0-3)"},
         },
     ]
     return _format_tool_list(tool_list)
@@ -189,7 +189,7 @@ def explore_example(task: str) -> str:
 <tool_call_result>系统返回调用法条推荐工具处理后的信息</tool_call_result>
 ...
 <think>...我需要调用罪名扩展工具，获取候选罪名。</think>
-<tool_call>{"name": "crime_expansion", "arguments": {"charges": "罪名列表"}}</tool_call>
+<tool_call>{"name": "charge_expansion", "arguments": {"charges": ["盗窃罪"]}}</tool_call>
 <tool_call_result>系统返回调用罪名扩展工具处理后的信息</tool_call_result>
 ...
             """
@@ -240,7 +240,7 @@ def check_example(task: str) -> str:
     if task == "Multi-turn QA":
         return (
             """
-在这个任务中，推荐使用法条查询语句改写工具、事实-法条相关性核查工具、法条查询语句改写工具和记忆存储工具。
+在这个任务中，推荐使用事实-法条相关性核查工具、法条查询语句改写工具和记忆存储工具。
 示例：
 <think>...我需要检查检索到的法条和用户的问题或回复是否相关。</think>
 <tool_call>{"name": "fact_law_relevance_check", "arguments": {"fact": "事实", "law": "检索到的法条名称"}}</tool_call>
@@ -288,7 +288,7 @@ def check_example(task: str) -> str:
     elif task == "Court Simulation":
         return (
             """
-推荐使用法条查询语句改写工具、法条内容核查工具、法条推荐工具、流程检查工具和记忆存储工具。
+推荐使用流程检查工具、法条内容核查工具、法条查询语句改写工具和记忆存储工具。
 
 例如：
 <think>...我需要调用流程检查工具，检查当前阶段的庭审流程是否完整。</think>
@@ -302,11 +302,10 @@ def check_example(task: str) -> str:
 <think>...我需要改写查询语句，使其更加明确具体，便于检索相关法条。</think>
 <tool_call>{"name": "law_query_rewrite", "arguments": {"query": "原始查询语句", "context": "详细的案件背景信息"}}</tool_call>
 <tool_call_result>系统返回调用法条查询语句改写工具处理后的信息</tool_call_result>
-<think>...我需要调用法条推荐工具，看是否还有更合适的相关法条。</think>
 ...
-<think>...我需要调用法条推荐工具，看是否还有更合适的相关法条。</think>
-<tool_call>{"name": "law_recommendation", "arguments": {"law": "检索到的法条名称"}}</tool_call>
-<tool_call_result>系统返回调用法条推荐工具处理后的信息</tool_call_result>
+<think>...我需要将核查确认的关键法条或庭审进展存入记忆。</think>
+<tool_call>{"name": "memory_store", "arguments": {"memory_type": "知识存储", "content": "已核查确认的关键法条：……（具体内容）"}}</tool_call>
+<tool_call_result>系统返回调用记忆存储工具处理后的信息</tool_call_result>
 ...
             """
         )

@@ -33,12 +33,13 @@ class Lawyer_generation(LawThinker):
     def forget(self, case_id=None):
         def default_value_factory():
             return [("system", self.system_prompt)]
-        if case_id is None:
-            self.memories.pop(case_id)
+        if case_id is not None:
+            self.memories.pop(case_id, None)
         else:
             self.memories = defaultdict(default_value_factory)
+        self.memory_block = {"知识存储": [], "上下文存储": []}
 
-    async def speak(self, content, case_id, semaphore, save_to_memory=True):
+    async def speak(self, content, case_id, semaphore, tool_calls_semaphore=None, save_to_memory=True):
         memories = self.memories[case_id]
 
         messages = [{"role": memory[0], "content": memory[1]} for memory in memories]
@@ -51,7 +52,7 @@ class Lawyer_generation(LawThinker):
 
         return response
     
-    async def speak_with_thinker(self, content, case_id, turn, semaphore, save_to_memory=True):
+    async def speak_with_thinker(self, content, case_id, turn, semaphore, tool_calls_semaphore=None, save_to_memory=True):
         if not hasattr(self, 'memory_block'):
             self.memory_block = {"知识存储": [], "上下文存储": []}
         mems = self.memories[case_id]
@@ -65,10 +66,11 @@ class Lawyer_generation(LawThinker):
             'prompt': prompt,
             'output': "",
             'messages': messages,
+            'user_query': content,
             'system_prompt': self.system_prompt,
             'task': "Document Generation",
         }
-        new_seq = await self.process_single_sequence(seq, semaphore)
+        new_seq = await self.process_single_sequence(seq, semaphore, tool_calls_semaphore or semaphore)
         response_prompt = get_response_prompt_report(new_seq['system_prompt'], new_seq['output'], document_type="起诉状")
         messages = new_seq['messages']
         messages[0]['content'] = response_prompt

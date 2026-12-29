@@ -1,11 +1,21 @@
 import json
+import os
 import numpy as np
-from sentence_transformers import SentenceTransformer
-from sklearn.metrics.pairwise import cosine_similarity
-from modelscope import AutoTokenizer, AutoModel
-import torch
 
-# 加载55347部法条
+try:
+    from sklearn.metrics.pairwise import cosine_similarity
+except ImportError:
+    cosine_similarity = None
+
+
+def _cosine_sim(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    if cosine_similarity is not None:
+        return cosine_similarity(a, b)
+    a_norm = a / (np.linalg.norm(a, axis=1, keepdims=True) + 1e-12)
+    b_norm = b / (np.linalg.norm(b, axis=1, keepdims=True) + 1e-12)
+    return np.dot(a_norm, b_norm.T)
+
+# 加载 55,348 条法条（覆盖 1,258 部法律法规与司法解释）
 law_repository={}
 with open("./src/data/knowledge/law/law.json", 'r', encoding='utf-8') as f:
     law_repository=json.load(f)
@@ -108,12 +118,12 @@ def generate_bge_embeddings(input_list,output_path,bge_model):
     np.save(output_path, embeddings)
 
 def generate_sailer_embeddings(laws,output_path,sailer_model,sailer_tokenizer):
+    import torch
     law_embeddings = []
     for law in laws:
         inputs = sailer_tokenizer(law, return_tensors="pt", padding=True, truncation=True, max_length=512)
         with torch.no_grad():
             outputs = sailer_model(**inputs)
-            # 获取[CLS] token的嵌入向量，通常作为句子的向量表示
             embedding = outputs.last_hidden_state[:, 0, :].squeeze().numpy()
         law_embeddings.append(embedding)
     np.save(output_path, law_embeddings)
@@ -142,18 +152,19 @@ def _get_law_name_embeddings():
 
 def bge_match(bge_model,query,embeddings,content_ls,topk):
     new_embedding = bge_model.encode([query])
-    similarities = cosine_similarity(new_embedding,embeddings)
+    similarities = _cosine_sim(new_embedding,embeddings)
     topk_indices = np.argsort(similarities[0])[-topk:][::-1]
     topk_result = [content_ls[idx] for idx in topk_indices]
     return topk_result
 
 def sailer_match(sailer_model,sailer_tokenizer,query,embeddings,content_ls,topk):
+    import torch
     inputs = sailer_tokenizer(query, return_tensors="pt", padding=True, truncation=True, max_length=512)
     with torch.no_grad():
         outputs = sailer_model(**inputs)
         # 获取[CLS] token的嵌入向量，通常作为句子的向量表示
-        embedding = outputs.last_hidden_state[:, 0, :].squeeze().numpy()
-    similarities = cosine_similarity(new_embedding,embeddings)
+        new_embedding = outputs.last_hidden_state[:, 0, :].cpu().numpy()
+    similarities = _cosine_sim(new_embedding,embeddings)
     topk_indices = np.argsort(similarities[0])[-topk:][::-1]
     topk_result = [content_ls[idx] for idx in topk_indices]
     return topk_result
@@ -163,24 +174,17 @@ def law_check(law_name,bge_model):
     # 规范输入的法条名称: 中华人民共和国*法第*条
     if  "中华人民共和国" not in law_name:
         law_name = "中华人民共和国" + law_name
-    # print(law_name)
     law_name = extract_and_convert_article(law_name)
-    # print(law_name)
-    # 采用bge编码匹配key
-    with open('./src/data/knowledge/law/law_name_encodings.npy','rb') as f:
-        law_name_encodings = np.load(f)
+    # 采用进程内缓存的法条名称向量编码匹配 key
+    law_name_encodings = _get_law_name_embeddings()
     format_law_name = bge_match(bge_model,law_name,law_name_encodings,law_name_list,1)[0]
-    # print(format_law_name)
-    if format_law_name in list(law_repository.keys()):
+    if format_law_name in law_repository:
         return format_law_name + ":" + law_repository[format_law_name]
     return law_name
 
 # 给定一个query，获取top-k相关的法条名称及内容
-# 注意介绍这个工具的时候和law_check作区分，如果仅需要获取某一个特定法条的内容，直接在字典中查找即可
 def law_retrieval(query,topk,bge_model):
-    # 加载law embeddings
-    with open('./src/data/knowledge/law/law_encodings.npy','rb') as f:
-        law_embeddings = np.load(f)
+    law_embeddings = _get_law_embeddings()
     topk_result = bge_match(bge_model,query,law_embeddings,law_list,topk)
     topk_result = '\n'.join(topk_result)
     return topk_result
@@ -238,7 +242,8 @@ def law_recommendation(law,bge_model):
     return final_result
 
 if __name__ == "__main__":
-    bge_model = SentenceTransformer("model/BAAI_bge-m3")
+    from sentence_transformers import SentenceTransformer
+    bge_model = SentenceTransformer(os.environ.get("BGE_MODEL_PATH", "BAAI/bge-m3"))
     # generate_bge_embeddings(law_list,'./src/data/knowledge/law/law_encodings.npy',bge_model)
     # generate_bge_embeddings(law_name_list,'./src/data/knowledge/law/law_name_encodings.npy',bge_model)
     

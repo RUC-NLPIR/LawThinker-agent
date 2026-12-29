@@ -32,7 +32,7 @@ class Judge_criminalPrediction(LawThinker):
         
         return response
 
-    async def speak_with_thinker(self, content, turn, semaphore, save_to_memory=True):
+    async def speak_with_thinker(self, content, turn, semaphore, tool_calls_semaphore=None, save_to_memory=True):
         messages = [{"role": memory[0], "content": memory[1]} for memory in self.memories]
         messages.append({"role": "user", "content": f"{content}"})
         history_text = "\n".join([f"{r}: {c}" for r, c in self.memories])
@@ -47,7 +47,7 @@ class Judge_criminalPrediction(LawThinker):
             'system_prompt': self.system_prompt,
             'task': "Court Simulation",
         }
-        new_seq = await self.process_single_sequence(seq, semaphore)
+        new_seq = await self.process_single_sequence(seq, semaphore, tool_calls_semaphore or semaphore)
         response_prompt = get_response_prompt_judge(new_seq['system_prompt'], new_seq['output'], court_type="刑事法庭")
         messages = new_seq['messages']
         messages[0]['content'] = response_prompt

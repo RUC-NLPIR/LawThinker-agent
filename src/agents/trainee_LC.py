@@ -34,10 +34,11 @@ class Trainee_consult(LawThinker):
     def forget(self, case_id=None):
         def default_value_factory():
             return [("system", self.system_prompt)]
-        if case_id is None:
-            self.memories.pop(case_id)
+        if case_id is not None:
+            self.memories.pop(case_id, None)
         else:
             self.memories = defaultdict(default_value_factory)
+        self.memory_block = {"知识存储": [], "上下文存储": []}
             
     async def speak(self, content, case_id, semaphore, save_to_memory=True):
         memories = self.memories[case_id]
